@@ -6,9 +6,8 @@ Can a utility flag unusually high demand one hour ahead? This R project compares
 
 ## Open in RStudio
 
-1. Unzip the entire folder and open GridScope.Rproj.
-2. Run `source("setup.R")` once in the Console. Use a recent R version and update bslib if value_box_theme is unavailable.
-3. Open app.R and click **Run App**. To use port 7454, stop other apps on that port and run `shiny::runApp(".", port = 7454, launch.browser = TRUE)` instead.
+1. Run `source("setup.R")` once in the Console. Use a recent R version and update bslib if value_box_theme is unavailable.
+2. Open app.R and click **Run App**. To use port 7454, stop other apps on that port and run `shiny::runApp(".", port = 7454, launch.browser = TRUE)` instead.
 
 The GitHub app reads hourly means, counts and grouped measurements from five CSV files beside app.R. Keep groups.csv, humidity.csv, monthly.csv, temperature.csv and test.csv in the project root. The results require no private files or training step. The dashboard uses Shiny, bslib, ggplot2, dplyr, Plotly and DT. All project code is R.
 
