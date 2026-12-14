@@ -1,13 +1,11 @@
-# EnergyDemand | One-hour electricity demand forecasting
+# EnergyDemand | Electricity Demand Prediction & Peak Load Analysis
 
-Can a utility flag unusually high demand one hour ahead? This R project compares XGBoost with two simple forecasting rules across 46 buildings in July 2018.
+This R project compares XGBoost with two simple forecasting rules across 46 buildings in July 2018.
 
 ![R Shiny dashboard](preview.png)
 
 ## Open in RStudio
-
-1. Run `source("setup.R")` once in the Console. Use a recent R version and update bslib if value_box_theme is unavailable.
-2. Open app.R and click **Run App**. To use port 7454, stop other apps on that port and run `shiny::runApp(".", port = 7454, launch.browser = TRUE)` instead.
+Open app.R and click **Run App**. To use port 7454, stop other apps on that port and run `shiny::runApp(".", port = 7454, launch.browser = TRUE)` instead.
 
 The GitHub app reads hourly means, counts and grouped measurements from five CSV files beside app.R. Keep groups.csv, humidity.csv, monthly.csv, temperature.csv and test.csv in the project root. The results require no private files or training step. The dashboard uses Shiny, bslib, ggplot2, dplyr, Plotly and DT. All project code is R.
 
