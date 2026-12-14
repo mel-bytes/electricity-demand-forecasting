@@ -1,21 +1,112 @@
 ---
-title: "How well can we spot high electricity demand one hour ahead?"
-output: html_document
+title: "How much electricity would 5,710 homes use in a hotter July?"
+subtitle: "eSC | South Carolina | July 2018"
+output:
+  html_document:
+    theme: flatly
+    self_contained: true
 ---
 
-The July 2018 sample covers 46 buildings. We trained on July 1–24 and evaluated 7,728 hourly observations over the following week. Each forecast uses meter readings through the preceding hour.
+```{r, include=FALSE}
+library(ggplot2)
+read <- function(x) read.csv(paste0(x,".csv"),check.names=FALSE)
+h <- read("hourly")
+s <- read("scores")
+p <- read("peaks")
+r <- read("regression")
+g <- read("gain")
+a <- read("audit")
+z <- read("segments")
+l <- read("limits")
+v <- read("validation")
+b <- which.min(s$hourly_rmse)
+at <- which.max(h$observed)
+p0 <- max(h$baseline)
+fmt <- function(x) formatC(x,format="f",digits=2,big.mark=",")
+pct <- function(x) sprintf("%.1f%%",100*x)
+knitr::opts_chunk$set(echo=FALSE,fig.width=9,fig.height=3.6,dpi=135)
+theme_set(theme_minimal(base_size=13))
+cols <- c("#14344D","#00776C","#B74B24")
+```
+
+## July peak
+
+Together, the homes used **`r fmt(h$observed[at])` kWh** during the peak hour on `r format(as.POSIXct(h$time[at],tz="UTC"),"%B %d at %H:%M",tz="UTC")` local time. Cooling accounted for **`r pct(a$peak_cooling)`** of that hour and `r pct(a$cooling_share)` of July electricity use.
 
 ```{r}
-results <- read.csv("results.csv", row.names = 1)
-knitr::kable(results, digits = 3)
+d <- aggregate(h[c("baseline","F","C")],list(day=rep(1:31,each=24)),max)
+key <- c("Modeled July","+5 °F","+5 °C")
+plotdata <- data.frame(day=rep(1:31,3),kWh=unlist(d[-1]),weather=factor(rep(key,each=31),key))
+ggplot(plotdata,aes(day,kWh,colour=weather))+geom_line(linewidth=1)+scale_colour_manual(values=cols)+labs(x="Day in July",y="Daily peak hour (kWh)",colour=NULL)+theme(legend.position="top")
 ```
 
-The previous hour is a useful benchmark because electricity use often persists from one hour to the next. Compared with that rule, the fitted model missed `r results["Previous_hour","Missed"] - results["XGBoost","Missed"]` fewer high-demand cases.
+## Warmer weather
 
-```{r, fig.width=7, fig.height=3}
-barplot(results$Missed, names.arg = c("Previous hour", "Yesterday", "XGBoost"),
-        col = c("#667F95", "#667F95", "#00796E"), border = NA,
-        ylab = "Missed building-hours")
+The assignment specifies five degrees without a unit, so we tested both. We refit `r s$model[b]` on the full month, changed each county's temperature and recalculated temperature-dependent features. Homes, dates, humidity and wind stayed the same. The percentage change compares two predictions from the same model.
+
+```{r}
+t <- p[match(c("baseline","F","C"),p$case),]
+knitr::kable(data.frame(key,fmt(t$peak),pct(t$peak/p0-1),substr(t$at,6,16),fmt(t$total)),col.names=c("Weather","Peak hour (kWh)","Peak change","Local time (MM-DD HH:MM)","July (kWh)"),row.names=FALSE)
 ```
 
-The target is each building's hourly demand. The high-demand cutoff was fixed at the original weather model's upper quartile of test predictions. The results are retrospective. A utility would need to validate a threshold chosen in advance on a separate period.
+The original weather reached `r l$max_temp` °C. Under +5 °C, `r pct(l$above_C)` of home-hours exceed that value. Under +5 °F, `r pct(l$above_F)` exceed it. Predictions outside the training range are less reliable.
+
+### Where does demand peak?
+
+```{r}
+z <- subset(z,dimension!="County code")
+parts <- do.call(rbind,lapply(split(z,z$segment),function(x)
+  data.frame(Group=x$segment[1],Homes=x$homes[1],Base=fmt(max(x$baseline)),Warm=fmt(max(x$C)),AtPeak=fmt(x$C[which.max(h$C)]))))
+knitr::kable(parts[match(unique(z$segment),parts$Group),],row.names=FALSE,col.names=c("Group","Homes","July model peak","Peak at +5 °C","At combined peak (+5 °C)"))
+```
+
+Each figure is kWh for one hour. Group peaks can occur at different times. The last column measures each group's contribution in the same hour. Sum within one grouping only. The dashboard also shows all 46 counties.
+
+## Model comparison
+
+All three models used 3,288,960 home-hours from July 1–24 for training. We tested on the remaining 959,280 home-hours. For combined RMSE we summed the 5,710 predictions each hour, then calculated error across 168 hours. This matches the planning question about total electricity use.
+
+```{r}
+knitr::kable(s,digits=3,col.names=c("Model","Home RMSE","Home MAE","Combined RMSE","Predicted peak","Peak error"))
+```
+
+**`r s$model[b]` had the lowest combined RMSE.** Its test-week peak was `r fmt(s$predicted_peak[b])` kWh against `r fmt(max(v$actual))` kWh observed. Peak error compares the two maxima even when their times differ.
+
+```{r}
+plotdata <- data.frame(hour=1:168,actual=v$actual,predicted=v[[b+1]])
+ggplot(plotdata,aes(hour))+geom_line(aes(y=actual,colour="Observed"),linewidth=.85)+geom_line(aes(y=predicted,colour="Predicted"),linetype=2,linewidth=.8)+scale_colour_manual(values=cols[c(1,3)])+labs(x="Hour of test week",y="Electricity (kWh)",colour=NULL)+theme(legend.position="top")
+```
+
+We used weather, calendar and building attributes. The largest share of XGBoost training gain came from **`r g$group[which.max(g$Gain)]`** (`r pct(max(g$Gain))`). Gain measures how much splits improved training fit. It cannot tell us what a retrofit would save.
+
+The linear model used hourly blocks to calculate least squares. Each of the 80 random forest trees drew a fresh 2.5% sample from the training period to limit memory use. XGBoost used 150 rounds, depth 7 and a learning rate of 0.09. We clipped negative predictions at zero. We used recorded weather, so a live forecast would also face weather forecast error.
+
+## What explains differences between homes?
+
+A separate multiple regression compared homes at the same hour using all 744 timestamps. We clustered standard errors by county and used the Holm correction for multiple tests. The intervals below are individual 95% intervals. Occupancy of 10 or more is coded as 10.
+
+```{r}
+knitr::kable(data.frame(r[1:4],p=format.pval(r$p_value,digits=3),Holm=format.pval(r$holm,digits=3)),digits=3,col.names=c("Variable","kWh per hour","Lower 95%","Upper 95%","p","Adjusted p"),row.names=FALSE)
+```
+
+**Cooling settings.** After controlling for weather, home attributes and time, each additional degree Fahrenheit on the thermostat was associated with `r fmt(abs(r$estimate[6]))` kWh less electricity per home per hour (adjusted p < 0.001). Homes set to 72 °F used 4.2% less electricity on average than those at 70 °F. The two groups contain different homes, so this difference alone cannot establish savings.
+
+## Which changes should eSC test?
+
+```{r}
+i <- match(c("F_set","F_ac","F_ins","C_set","C_ac","C_ins"),p$case)
+ref <- rep(match(c("F","C"),p$case),each=3)
+knitr::kable(data.frame(weather=rep(c("+5 °F","+5 °C"),each=3),change=rep(c("70 to 72 °F","AC SEER 10 to 15","Low ceiling insulation to R-30"),2),homes=rep(c(a$eligible,a$ac,a$low),2),peak=fmt(p$peak[i]),delta=fmt(p$peak[i]-p$peak[ref]),total=fmt(p$total[i]-p$total[ref])),col.names=c("Weather","Change","Homes","Peak (kWh)","Peak difference (kWh)","July difference (kWh)"))
+```
+
+Each row changes one attribute for the full month. Negative differences indicate lower use. These are comparisons across simulated conditions. The data never show the same home before and after a retrofit.
+
+**Cooling pilot.** Test 70 °F and 72 °F in the same homes on comparable hot days, randomizing the order. Track customer comfort, electricity use at the combined peak and any increase later in the evening. The model assumes all `r a$eligible` eligible homes change settings. Actual participation is unknown.
+
+**Energy audits.** At the observed peak, `r a$target` homes had both above-average consumption and low ceiling insulation (uninsulated, R-7 or R-13). They accounted for `r pct(a$target_share)` of that hour's electricity use. Inspect these homes before recommending upgrades.
+
+## How we checked the data
+
+We used the [course housing file](https://intro-datascience.s3.us-east-2.amazonaws.com/SC-data/static_house_info.parquet), one meter file per building and weather for all 46 counties. The original class sample selected one home per county. We read each building separately, aligned July meter times to South Carolina local time (UTC−4) and matched hourly weather by county. All 34,224 total electricity and cooling values in the original sample matched the rebuilt series. In the earlier merged file, 32,069 temperature readings were already 5 °C above the source. Both scenarios here start from original county weather.
+
+We required exactly 744 matched hours per home. We summed electric end uses before rooftop solar generation and excluded other fuels. These totals describe gross household consumption across the 5,710 simulated homes. Utility purchases also depend on solar output and other customers. We applied no population weights or electricity rates.
