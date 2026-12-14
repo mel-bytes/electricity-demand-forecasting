@@ -43,7 +43,7 @@ The totals cover these 5,710 homes before rooftop solar generation. They do not 
 
 ## Open the app in RStudio
 
-Unzip the project and open GridScope.Rproj. In the RStudio Console run
+Open GridScope.Rproj. In the RStudio Console run
 
 ```r
 source("setup.R")
