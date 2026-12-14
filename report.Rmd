@@ -1,0 +1,21 @@
+---
+title: "How well can we spot high electricity demand one hour ahead?"
+output: html_document
+---
+
+The July 2018 sample covers 46 buildings. We trained on July 1–24 and evaluated 7,728 hourly observations over the following week. Each forecast uses meter readings through the preceding hour.
+
+```{r}
+results <- read.csv("results.csv", row.names = 1)
+knitr::kable(results, digits = 3)
+```
+
+The previous hour is a useful benchmark because electricity use often persists from one hour to the next. Compared with that rule, the fitted model missed `r results["Previous_hour","Missed"] - results["XGBoost","Missed"]` fewer high-demand cases.
+
+```{r, fig.width=7, fig.height=3}
+barplot(results$Missed, names.arg = c("Previous hour", "Yesterday", "XGBoost"),
+        col = c("#667F95", "#667F95", "#00796E"), border = NA,
+        ylab = "Missed building-hours")
+```
+
+The target is each building's hourly demand. The high-demand cutoff was fixed at the original weather model's upper quartile of test predictions. The results are retrospective. A utility would need to validate a threshold chosen in advance on a separate period.
