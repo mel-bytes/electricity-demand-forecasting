@@ -1,4 +1,4 @@
-# GridScope | South Carolina electricity demand
+# South Carolina Electricity Demand & Energy Prediction
 
 How much more electricity would 5,710 homes use during a hotter July? This R Shiny project compares three predictive models and tests how cooling settings affect peak demand.
 
