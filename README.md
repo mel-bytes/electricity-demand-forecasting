@@ -1,4 +1,4 @@
-# GridScope | One-hour electricity demand forecasting
+# EnergyDemand | One-hour electricity demand forecasting
 
 Can a utility flag unusually high demand one hour ahead? This R project compares XGBoost with two simple forecasting rules across 46 buildings in July 2018.
 
